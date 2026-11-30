@@ -52,13 +52,6 @@ public class CarritoService {
                             "No se encontró el producto con código " + producto.productoCodigo() + ".");
                 });
 
-        int disponible = productoCatalogo.getStockDisponible();
-
-        if (disponible <= 0) {
-            log.warn("Producto sin stock: codigo={}", producto.productoCodigo());
-            throw new ProductoSinStockException();
-        }
-
         // si el producto ya está en el carrito, se suma a lo que había
         ItemCarrito item = carritoRepository
                 .findByClienteDniAndProductoCodigo(producto.clienteDni(), producto.productoCodigo())
@@ -68,13 +61,7 @@ public class CarritoService {
             enCarrito = item.getCantidad();
         }
 
-        log.debug("Stock disponible={}, ya en el carrito={}", disponible, enCarrito);
-
-        if (enCarrito + producto.cantidad() > disponible) {
-            log.warn("Stock insuficiente: producto={}, disponible={}, enCarrito={}, pedida={}",
-                    producto.productoCodigo(), disponible, enCarrito, producto.cantidad());
-            throw new StockInsuficienteException(disponible, enCarrito, producto.cantidad());
-        }
+        validarStock(productoCatalogo, enCarrito, producto.cantidad());
 
         if (item == null) {
             item = new ItemCarrito();
@@ -90,6 +77,25 @@ public class CarritoService {
                 producto.clienteDni(), producto.productoCodigo(), total);
 
         return total;
+    }
+
+    // el producto tiene que tener stock (RN-10) y lo que ya está en el carrito más lo
+    // pedido no puede superar el stock disponible (RN-01, RN-02)
+    private void validarStock(Producto producto, int enCarrito, int cantidad) {
+        int disponible = producto.getStockDisponible();
+
+        if (disponible <= 0) {
+            log.warn("Producto sin stock: codigo={}", producto.getCodigo());
+            throw new ProductoSinStockException();
+        }
+
+        log.debug("Stock disponible={}, ya en el carrito={}", disponible, enCarrito);
+
+        if (enCarrito + cantidad > disponible) {
+            log.warn("Stock insuficiente: producto={}, disponible={}, enCarrito={}, pedida={}",
+                    producto.getCodigo(), disponible, enCarrito, cantidad);
+            throw new StockInsuficienteException(disponible, enCarrito, cantidad);
+        }
     }
 
     // suma los subtotales (precio del pack x cantidad) de todo el carrito del cliente
